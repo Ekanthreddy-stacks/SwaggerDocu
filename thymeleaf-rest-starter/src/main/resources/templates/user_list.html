@@ -1,0 +1,117 @@
+
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8" />
+    <title>User List</title>
+</head>
+<body>
+<h2>All Users</h2>
+
+<table border="1" cellspacing="0" cellpadding="6">
+    <thead>
+        <tr>
+            <th>ID</th>
+            <th>Username</th>
+            <th>Age</th>
+            <th>Designation</th>
+            <th>Salary</th>
+            <th>Incremented Salary</th>
+            <th>Actions</th>
+        </tr>
+    </thead>
+    <tbody id="userTableBody"></tbody>
+</table>
+
+<h3>Find User by ID</h3>
+<form id="findUserForm">
+    <label>User ID:</label>
+    <input type="number" name="id" required />
+    <button type="submit">Find</button>
+</form>
+<pre id="findResult"></pre>
+
+<h3>Salary Increment</h3>
+<form id="incrementForm">
+    <label>User ID:</label>
+    <input type="number" name="id" required />
+    <br />
+    <label>Increment (%):</label>
+    <input type="number" name="increment" min="1" max="10" required />
+    <br />
+    <button type="submit">Apply Increment</button>
+</form>
+<p id="incrementMsg"></p>
+
+<p><a href="/user/form">Back to Create</a></p>
+
+<script>
+async function loadUsers() {
+    try {
+        const res = await fetch('/user/display');
+        if (!res.ok) throw new Error('Failed to load users');
+        const users = await res.json();
+        const tbody = document.getElementById('userTableBody');
+        tbody.innerHTML = '';
+        users.forEach(u => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td>${u.id ?? ''}</td>
+                <td>${u.username ?? ''}</td>
+                <td>${u.age ?? ''}</td>
+                <td>${u.designation ?? ''}</td>
+                <td>${u.salary ?? ''}</td>
+                <td>${u.increamentSalary ?? ''}</td>
+                <td><button onclick="prefillIncrement(${u.id})">Increment</button></td>`;
+            tbody.appendChild(tr);
+        });
+    } catch (err) {
+        console.error(err);
+    }
+}
+
+function prefillIncrement(id) {
+    document.querySelector('#incrementForm input[name="id"]').value = id;
+    window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+}
+
+document.getElementById('findUserForm').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    const id = new FormData(e.target).get('id');
+    try {
+        const res = await fetch('/user/display/user', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: Number(id) })
+        });
+        if (!res.ok) throw new Error('User not found');
+        const user = await res.json();
+        document.getElementById('findResult').textContent = JSON.stringify(user, null, 2);
+    } catch (err) {
+        document.getElementById('findResult').textContent = 'Error: ' + err.message;
+    }
+});
+
+document.getElementById('incrementForm').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const payload = { id: Number(fd.get('id')), increment: Number(fd.get('increment')) };
+    try {
+        const res = await fetch('/user/salaryIncrement', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error('Failed to increment salary');
+        const updated = await res.json();
+        document.getElementById('incrementMsg').textContent = 'Updated salary: ' + (updated.increamentSalary ?? '(no change)');
+        await loadUsers();
+    } catch (err) {
+        document.getElementById('incrementMsg').textContent = 'Error: ' + err.message;
+    }
+});
+
+loadUsers();
+</script>
+</body>
+</html>
